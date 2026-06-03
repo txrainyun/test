@@ -282,6 +282,7 @@
                 <button class="btn btn-outline" onclick="filterQuestions('多选题')">多选题</button>
                 <button class="btn btn-outline" onclick="filterQuestions('简答题')">简答题</button>
                 <button class="btn btn-outline" onclick="filterQuestions('论述题')">论述题</button>
+                <button class="btn btn-outline" onclick="showWrongQuestions()">错题本</button>
             </div>
 
             <div class="stats">
@@ -1692,6 +1693,11 @@ const questionBank = [
             }
         ];
 
+        // 给每个题目添加id序号
+        questionBank.forEach((q, i) => {
+            q.id = i + 1;
+        });
+
         // 当前题目索引
         let currentQuestionIndex = 0;
         // 过滤类型
@@ -1708,10 +1714,65 @@ const questionBank = [
         // 已处理的题目索引集合，避免重复计分
         let processedQuestions = new Set();
         
+        // 错题本相关
+        let wrongQuestions = [];
+        
+        // 加载本地错题记录
+        function loadWrongQuestions() {
+            const saved = localStorage.getItem('wrongQuestions');
+            if (saved) {
+                wrongQuestions = JSON.parse(saved);
+            }
+        }
+        
+        // 保存错题到本地
+        function saveWrongQuestion(questionId) {
+            if (!wrongQuestions.includes(questionId)) {
+                wrongQuestions.push(questionId);
+                localStorage.setItem('wrongQuestions', JSON.stringify(wrongQuestions));
+            }
+        }
+        
+        // 显示错题本
+        function showWrongQuestions() {
+            loadWrongQuestions();
+            
+            if (wrongQuestions.length === 0) {
+                alert('暂无错题记录');
+                return;
+            }
+            
+            // 切换到错题本模式
+            currentFilter = 'wrong';
+            document.querySelectorAll('.category-buttons .btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            // 显示错题列表
+            const list = wrongQuestions.map(id => `${id}. ${questionBank[id - 1]['题目内容']}`).join('\n');
+            const choice = prompt(`共 ${wrongQuestions.length} 道错题，请输入题目编号进行练习：\n\n${list}\n\n输入0返回`);
+            
+            if (choice === '0' || choice === null) {
+                filterQuestions('all');
+                return;
+            }
+            
+            const targetId = parseInt(choice);
+            if (targetId > 0 && targetId <= questionBank.length) {
+                showQuestion(targetId - 1);
+            } else {
+                alert('无效的题目编号');
+                filterQuestions('all');
+            }
+        }
+        
         // 初始化应用
         function initApp() {
             // 初始化用户答案数组
             userAnswers = new Array(questionBank.length).fill(null);
+            
+            // 加载错题记录
+            loadWrongQuestions();
             
             // 统计各类题目数量
             stats.total = questionBank.length;
@@ -1795,6 +1856,8 @@ const questionBank = [
                                 // 检查答案是否正确
                                 if (userAnswers[currentQuestionIndex] === question['答案']) {
                                     stats.correct++;
+                                } else {
+                                    saveWrongQuestion(question.id);
                                 }
                                 
                                 updateStats();
@@ -1966,6 +2029,8 @@ const questionBank = [
                         
                         if (isCorrect) {
                             stats.correct++;
+                        } else {
+                            saveWrongQuestion(question.id);
                         }
                         
                         updateStats();
